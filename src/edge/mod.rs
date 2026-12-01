@@ -270,12 +270,30 @@ impl core::ops::DerefMut for NodeMap {
     }
 }
 
+/// Opts a node out of automatic routing to the [`MainBus`].
+///
+/// A node with outputs that has no connections of its own is normally
+/// connected to the [`MainBus`]. With this component, it is left
+/// unconnected until you connect it.
+///
+/// ```
+/// # use bevy::prelude::*;
+/// # use bevy_seedling::prelude::*;
+/// fn spawn_unrouted(mut commands: Commands) {
+///     // Stays silent until something connects it.
+///     commands.spawn((VolumeNode::default(), NoAutoConnect));
+/// }
+/// ```
+#[derive(Debug, Default, Clone, Copy, Component)]
+#[cfg_attr(feature = "reflect", derive(bevy_reflect::Reflect))]
+pub struct NoAutoConnect;
+
 /// Automatically connect nodes without manual connections to the main bus.
 ///
 /// Importantly, this should _only_ apply connections to nodes that have
 /// outputs.
 pub(crate) fn auto_connect(
-    nodes: Query<(Entity, &FirewheelNode), Without<PendingConnections>>,
+    nodes: Query<(Entity, &FirewheelNode), (Without<PendingConnections>, Without<NoAutoConnect>)>,
     mut context: ResMut<AudioContext>,
     mut commands: Commands,
 ) {
@@ -380,6 +398,37 @@ mod test {
 
     #[derive(Component)]
     struct One;
+
+    #[derive(Component)]
+    struct Two;
+
+    #[test]
+    fn no_auto_connect_leaves_node_unconnected() {
+        let mut app = prepare_app(|mut commands: Commands| {
+            commands.spawn((VolumeNode::default(), One));
+            commands.spawn((VolumeNode::default(), Two, NoAutoConnect));
+
+            commands
+                .spawn((VolumeNode::default(), MainBus))
+                .connect(AudioGraphOutput);
+        });
+
+        app.update();
+
+        run(
+            &mut app,
+            |mut context: ResMut<AudioContext>,
+             one: Single<&FirewheelNode, With<One>>,
+             two: Single<&FirewheelNode, With<Two>>| {
+                let (one, two) = (one.0, two.0);
+
+                context.with(|context| {
+                    assert!(context.edges().any(|e| e.src_node == one));
+                    assert!(!context.edges().any(|e| e.src_node == two));
+                });
+            },
+        );
+    }
 
     #[test]
     fn test_disconnect_then_reconnect() {
