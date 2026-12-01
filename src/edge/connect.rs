@@ -71,8 +71,10 @@ impl PendingConnections {
 /// Note how the [`VolumeNode`] is implicitly routed to the [`MainBus`];
 /// this is true for _any_ node that has no specified routing.
 /// This should keep your connections just a little more terse!
+/// To leave a node unconnected instead, add [`NoAutoConnect`].
 ///
 /// [`MainBus`]: crate::prelude::MainBus
+/// [`NoAutoConnect`]: crate::prelude::NoAutoConnect
 ///
 /// ## Connecting via [`NodeLabel`]
 ///
