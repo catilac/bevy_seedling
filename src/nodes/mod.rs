@@ -77,7 +77,9 @@ impl Plugin for SeedlingNodesPlugin {
             use effects::*;
 
             app.register_simple_node::<DelayCompensationNode>()
+                .register_node::<FastRmsNode>()
                 .register_node_state::<FastRmsNode, FastRmsState>()
+                .register_node::<PeakMeterNode>()
                 .register_node_state::<PeakMeterNode, PeakMeterState>()
                 .register_node::<FreeverbNode>()
                 .register_node::<SvfNode>()
@@ -89,5 +91,39 @@ impl Plugin for SeedlingNodesPlugin {
                 .register_node::<WhiteNoiseGenNode>()
                 .register_node::<ConvolutionNode>();
         }
+    }
+}
+
+#[cfg(all(test, feature = "effects"))]
+mod test {
+    use crate::{
+        node::AudioState,
+        prelude::*,
+        test::{prepare_app, run},
+    };
+    use bevy_ecs::prelude::*;
+
+    #[test]
+    fn meter_nodes_join_the_graph_with_their_state() {
+        let mut app = prepare_app(|mut commands: Commands| {
+            commands.spawn(PeakMeterNode::<2> { enabled: true });
+            commands.spawn(FastRmsNode::default());
+        });
+        app.update();
+
+        run(
+            &mut app,
+            |peak: Single<
+                (Has<FirewheelNode>, Has<AudioState<PeakMeterState>>),
+                With<PeakMeterNode>,
+            >,
+             rms: Single<
+                (Has<FirewheelNode>, Has<AudioState<FastRmsState>>),
+                With<FastRmsNode>,
+            >| {
+                assert_eq!(*peak, (true, true), "PeakMeterNode (node, state)");
+                assert_eq!(*rms, (true, true), "FastRmsNode (node, state)");
+            },
+        );
     }
 }

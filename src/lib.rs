@@ -358,6 +358,7 @@ pub mod prelude {
     };
     pub use crate::edge::{
         AudioGraphInput, AudioGraphOutput, ChannelMapping, Connect, Disconnect, EdgeTarget,
+        NoAutoConnect,
     };
     pub use crate::node::{
         AudioBypass, FirewheelNode, RegisterNode,
